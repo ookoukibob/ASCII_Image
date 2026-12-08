@@ -104,7 +104,7 @@
     anchor.href = url;
     anchor.download = name;
     anchor.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function htmlDocument(markup, title = "ASCII_Image") {
