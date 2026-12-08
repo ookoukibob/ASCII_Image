@@ -215,17 +215,17 @@
     button.textContent = "Rendering…";
     const config = settings();
     const fps = config.fps;
-    const count = Math.min(300, Math.max(1, Math.ceil(video.duration * fps)));
+    const count = Math.min(300, Math.max(1, Math.ceil(video.duration * fps)));\n    const sampleStep = video.duration / count;
     const frames = [];
     const originalTime = video.currentTime;
     try {
       for (let index = 0; index < count; index++) {
-        await seek(video, Math.min(index / fps, Math.max(0, video.duration - 0.02)));
+        await seek(video, Math.min(index * sampleStep, Math.max(0, video.duration - 0.02)));
         const frame = render(video, config);
         if (frame) frames.push(frame.markup);
         button.textContent = "Rendering " + (index + 1) + "/" + count;
       }
-      const interval = Math.round(1000 / fps);
+      const interval = Math.round(1000 / (frames.length / video.duration));
       const encodedFrames = JSON.stringify(frames);
       const doc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ASCII_Image — ' +
         escapeHtml(state.file.name) + '</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:' +
@@ -270,7 +270,7 @@
   $("fps").addEventListener("input", () => {
     $("fps-value").textContent = $("fps").value + " FPS";
   });
-  video.addEventListener("seeked", () => {
+  video.addEventListener("loadeddata", () => renderCurrent());\n  video.addEventListener("seeked", () => {
     if (!state.playing) renderCurrent();
   });
   video.addEventListener("pause", () => {
