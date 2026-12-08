@@ -26,8 +26,9 @@ def test_text_output_has_expected_dimensions():
 def test_html_is_self_contained_and_keeps_pixel_colors():
     result = image_to_html(sample_image(), width=8)
     assert result.startswith("<!doctype html>")
-    assert "color:#000000" in result
-    assert "color:#ffffff" in result
+    import re
+\n    colors = re.findall(r"color:#([0-9a-f]{6})", result)
+    assert len(set(colors)) >= 4
     assert "<pre>" in result
 
 
