@@ -215,7 +215,8 @@
     button.textContent = "Rendering…";
     const config = settings();
     const fps = config.fps;
-    const count = Math.min(300, Math.max(1, Math.ceil(video.duration * fps)));\n    const sampleStep = video.duration / count;
+    const count = Math.min(300, Math.max(1, Math.ceil(video.duration * fps)));
+    const sampleStep = video.duration / count;
     const frames = [];
     const originalTime = video.currentTime;
     try {
