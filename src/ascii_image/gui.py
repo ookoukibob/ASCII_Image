@@ -65,6 +65,7 @@ class ASCIIImageApp:
         settings.pack(fill="x", pady=(0, 10))
         ttk.Label(settings, text="Character width").pack(anchor="w")
         self.width_var = tk.IntVar(value=110)
+        self.width_var.trace_add("write", lambda *_: self.render_current())
         ttk.Spinbox(settings, from_=24, to=240, textvariable=self.width_var, width=10,
                     command=self.render_current).pack(anchor="w", pady=(3, 10))
         ttk.Label(settings, text="Character ramp · dark → light").pack(anchor="w")
@@ -256,7 +257,10 @@ class ASCIIImageApp:
             self.status.set(f"Saved {Path(path).name}")
 
     def rows_to_image(self, rows):
-        font = ImageFont.truetype("DejaVuSansMono.ttf", 10) if Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf").exists() else ImageFont.load_default()
+        try:
+            font = ImageFont.truetype("DejaVuSansMono.ttf", 10)
+        except OSError:
+            font = ImageFont.load_default()
         cell_w, cell_h = 7, 12
         image = Image.new("RGB", (len(rows[0]) * cell_w, len(rows) * cell_h), self.background)
         draw = ImageDraw.Draw(image)
