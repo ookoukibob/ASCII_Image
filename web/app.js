@@ -117,6 +117,7 @@
 
   async function loadFile(file) {
     if (!file) return;
+    video.pause();
     if (state.url) URL.revokeObjectURL(state.url);
     state.file = file;
     state.url = URL.createObjectURL(file);
