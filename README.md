@@ -13,6 +13,18 @@ ASCII_Image is a local-first converter: image pixels become character density, w
 - Corrects for the aspect ratio of monospace terminal characters.
 - A small Python API for using the renderer in other projects.
 
+## Browser studio
+
+A graphical, local-only interface is included in `web/`. It supports drag-and-drop image/video input, live color ASCII preview, adjustable character density, and HTML/TXT export. Video can be previewed and exported as a self-contained animated HTML file (up to 300 sampled frames).
+
+Run it locally:
+
+```bash
+python -m http.server 8000 --directory web
+```
+
+Then open [http://localhost:8000](http://localhost:8000). Your files are processed in the browser and are never uploaded.
+
 ## Quick start
 
 Python 3.10+
