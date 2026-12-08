@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox, ttk
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageTk
+from PIL import Image, ImageDraw, ImageFont, ImageSequence
 
 from .core import DEFAULT_BACKGROUND, DEFAULT_CHARSET, _render_rows, image_to_ansi, image_to_text
 
@@ -22,6 +22,9 @@ class ASCIIImageApp:
         self.source: Path | None = None
         self.kind: str | None = None
         self.capture = None
+        self.gif = None
+        self.gif_frame_index = 0
+        self.gif_frames_total = 0
         self.playing = False
         self.after_id = None
         self.last_rows = None
@@ -120,15 +123,30 @@ class ASCIIImageApp:
 
     def open_file(self):
         name = filedialog.askopenfilename(filetypes=[
-            ("Images and videos", "*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.mp4 *.mov *.mkv *.avi *.webm"),
+            ("Images, GIFs and videos", "*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.mp4 *.mov *.mkv *.avi *.webm"),
             ("All files", "*.*")])
         if not name:
             return
         self.stop_video()
         self.source = Path(name)
-        self.kind = "video" if self.source.suffix.lower() in VIDEO_SUFFIXES else "image"
+        if self.capture:
+            self.capture.release()
+            self.capture = None
+        self.gif = None
+        suffix = self.source.suffix.lower()
+        self.kind = "gif" if suffix == ".gif" else ("video" if suffix in VIDEO_SUFFIXES else "image")
         self.file_label.configure(text=self.source.name)
-        if self.kind == "video":
+        if self.kind == "gif":
+            try:
+                self.gif = Image.open(self.source)
+                self.gif_frames_total = getattr(self.gif, "n_frames", 1)
+                self.gif_frame_index = 0
+                self.play_button.configure(state="normal")
+                self.render_gif_still()
+                self.status.set(f"Animated GIF loaded · {self.gif_frames_total} frames")
+            except Exception as exc:
+                messagebox.showerror("GIF error", str(exc))
+        elif self.kind == "video":
             try:
                 import cv2
                 self.capture = cv2.VideoCapture(str(self.source))
@@ -151,14 +169,43 @@ class ASCIIImageApp:
         return width, charset, self.background
 
     def render_current(self):
-        if not self.source or self.kind != "image":
+        if not self.source:
             return
         try:
             width, charset, bg = self.config()
-            self.last_rows = _render_rows(self.source, width, charset, bg)
+            if self.kind == "gif" and self.gif:
+                self.gif.seek(max(0, self.gif_frame_index - 1))
+                source = self.gif.convert("RGBA")
+            elif self.kind == "image":
+                source = self.source
+            else:
+                return
+            self.last_rows = _render_rows(source, width, charset, bg)
             self.show_rows(self.last_rows)
         except Exception as exc:
             self.status.set(f"Render error: {exc}")
+
+    def render_gif_still(self):
+        if not self.gif:
+            return
+        self.gif.seek(self.gif_frame_index)
+        width, charset, bg = self.config()
+        self.last_rows = _render_rows(self.gif.convert("RGBA"), width, charset, bg)
+        self.show_rows(self.last_rows)
+        self.info.configure(text=f"GIF FRAME 1 / {self.gif_frames_total}")
+
+    def render_gif_frame(self):
+        if not self.gif:
+            return
+        self.gif.seek(self.gif_frame_index)
+        duration = self.gif.info.get("duration", 100)
+        width, charset, bg = self.config()
+        self.last_rows = _render_rows(self.gif.convert("RGBA"), width, charset, bg)
+        self.show_rows(self.last_rows)
+        self.info.configure(text=f"GIF FRAME {self.gif_frame_index + 1} / {self.gif_frames_total}")
+        self.gif_frame_index = (self.gif_frame_index + 1) % self.gif_frames_total
+        if self.playing:
+            self.after_id = self.root.after(max(1, duration), self.render_gif_frame)
 
     def render_video_frame(self):
         if not self.capture:
@@ -217,7 +264,10 @@ class ASCIIImageApp:
         else:
             self.playing = True
             self.play_button.configure(text="Ⅱ  Pause")
-            self.render_video_frame()
+            if self.kind == "gif":
+                self.render_gif_frame()
+            else:
+                self.render_video_frame()
 
     def stop_video(self):
         self.playing = False
@@ -278,33 +328,47 @@ class ASCIIImageApp:
             self.status.set(f"Saved {Path(path).name}")
 
     def export_gif(self):
-        if not self.source or self.kind != "video":
-            messagebox.showinfo("Video export", "Open a video first.")
+        if not self.source or self.kind not in {"video", "gif"}:
+            messagebox.showinfo("Animation export", "Open a video or animated GIF first.")
             return
         path = filedialog.asksaveasfilename(defaultextension=".gif", filetypes=[("Animated GIF", "*.gif")])
         if not path:
             return
         try:
-            import cv2
-            cap = cv2.VideoCapture(str(self.source))
             fps = max(1, self.fps_var.get())
-            source_fps = cap.get(cv2.CAP_PROP_FPS) or fps
-            step = max(1, round(source_fps / fps))
-            frames, index = [], 0
+            frames, durations = [], []
             width, charset, bg = self.config()
-            while len(frames) < 300:
-                ok, frame = cap.read()
-                if not ok:
-                    break
-                if index % step == 0:
-                    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                    rows = _render_rows(Image.fromarray(rgb), width, charset, bg)
-                    frames.append(self.rows_to_image(rows).convert("P", palette=Image.Palette.ADAPTIVE))
-                index += 1
-            cap.release()
+            if self.kind == "gif":
+                with Image.open(self.source) as animated:
+                    total = getattr(animated, "n_frames", 1)
+                    step = max(1, round(total / 300))
+                    for index in range(0, total, step):
+                        animated.seek(index)
+                        rows = _render_rows(animated.convert("RGBA"), width, charset, bg)
+                        frames.append(self.rows_to_image(rows).convert("RGB"))
+                        durations.append(animated.info.get("duration", 100) * step)
+                        if len(frames) >= 300:
+                            break
+            else:
+                import cv2
+                cap = cv2.VideoCapture(str(self.source))
+                source_fps = cap.get(cv2.CAP_PROP_FPS) or fps
+                step = max(1, round(source_fps / fps))
+                index = 0
+                while len(frames) < 300:
+                    ok, frame = cap.read()
+                    if not ok:
+                        break
+                    if index % step == 0:
+                        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                        rows = _render_rows(Image.fromarray(rgb), width, charset, bg)
+                        frames.append(self.rows_to_image(rows).convert("RGB"))
+                        durations.append(int(1000 / fps))
+                    index += 1
+                cap.release()
             if not frames:
                 raise RuntimeError("No video frames were decoded.")
-            frames[0].save(path, save_all=True, append_images=frames[1:], duration=int(1000/fps), loop=0, optimize=False)
+            frames[0].save(path, save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=False)
             self.status.set(f"Exported {len(frames)} frames to {Path(path).name}")
         except Exception as exc:
             messagebox.showerror("GIF export error", str(exc))
@@ -313,6 +377,8 @@ class ASCIIImageApp:
         self.stop_video()
         if self.capture:
             self.capture.release()
+        if self.gif:
+            self.gif.close()
         self.root.destroy()
 
 
