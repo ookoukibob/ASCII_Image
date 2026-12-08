@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Convert images and videos into colored ASCII art."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "OokoukiBob" }]
 dependencies = [
     "Pillow>=10.0",
