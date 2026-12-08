@@ -29,6 +29,7 @@ class ASCIIImageApp:
         self.after_id = None
         self.last_rows = None
         self.frame_count = 0
+        self.color_tags: set[str] = set()
         self.background = DEFAULT_BACKGROUND
         self._build()
         self.root.protocol("WM_DELETE_WINDOW", self.close)
@@ -239,8 +240,9 @@ class ASCIIImageApp:
                 while end < len(row) and row[end][1] == color:
                     end += 1
                 tag = f"c_{color[0]:02x}{color[1]:02x}{color[2]:02x}"
-                if not self.output.tag_cget(tag, "foreground"):
+                if tag not in self.color_tags:
                     self.output.tag_configure(tag, foreground="#%02x%02x%02x" % color)
+                    self.color_tags.add(tag)
                 self.output.insert("end", "".join(item[0] for item in row[x:end]), tag)
                 x = end
             if y != len(rows) - 1:
