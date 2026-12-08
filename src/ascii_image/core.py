@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import html
-import math
 from pathlib import Path
-from typing import Iterable
 
 from PIL import Image, ImageOps
 
@@ -36,7 +34,8 @@ def _prepare_image(
     if isinstance(source, Image.Image):
         image = source.copy()
     else:
-        image = Image.open(source)
+        with Image.open(source) as opened:
+            image = opened.copy()
 
     image = ImageOps.exif_transpose(image).convert("RGBA")
     bg = _parse_color(background)
@@ -95,8 +94,8 @@ def _rows_to_html(rows: list[list[tuple[str, tuple[int, int, int]]]]) -> str:
     return "\n".join(lines)
 
 
-def _document(body: str, background: str, title: str = "ASCII_Image") -> str:
-    return f"""<!doctype html>
+def _document(\n    body: str, background: str, title: str = "ASCII_Image", wrap_pre: bool = True\n) -> str:
+    content = f"<pre>{body}</pre>" if wrap_pre else body\n    return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -117,7 +116,7 @@ pre {{
 }}
 </style>
 </head>
-<body><pre>{body}</pre></body>
+<body>{content}</body>
 </html>
 """
 
@@ -235,7 +234,7 @@ def video_to_html(
         + "</main>"
         + script
     )
-    document = _document(body, background, "ASCII_Image — Video")
+    document = _document(body, background, "ASCII_Image — Video", wrap_pre=False)
     document = document.replace(
         "pre {",
         ".animation { position: relative; display: grid; }\n"
