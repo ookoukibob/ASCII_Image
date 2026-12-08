@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox, ttk
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageSequence
+from PIL import Image, ImageDraw, ImageFont
 
 from .core import DEFAULT_BACKGROUND, DEFAULT_CHARSET, _render_rows, image_to_ansi, image_to_text
 
@@ -341,12 +341,17 @@ class ASCIIImageApp:
             if self.kind == "gif":
                 with Image.open(self.source) as animated:
                     total = getattr(animated, "n_frames", 1)
-                    step = max(1, round(total / 300))
+                    source_durations = []
+                    for frame_index in range(total):
+                        animated.seek(frame_index)
+                        source_durations.append(max(1, animated.info.get("duration", 100)))
+                    average_fps = 1000 / (sum(source_durations) / max(1, total))
+                    step = max(1, round(average_fps / fps), (total + 299) // 300)
                     for index in range(0, total, step):
                         animated.seek(index)
                         rows = _render_rows(animated.convert("RGBA"), width, charset, bg)
                         frames.append(self.rows_to_image(rows).convert("RGB"))
-                        durations.append(animated.info.get("duration", 100) * step)
+                        durations.append(sum(source_durations[index:index + step]))
                         if len(frames) >= 300:
                             break
             else:
