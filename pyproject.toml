@@ -4,15 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ascii-image"
-version = "0.1.0"
-description = "Convert images and videos into colored ASCII art."
+version = "0.2.0"
+description = "Convert images and videos into colored ASCII art with a native desktop GUI."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{ name = "OokoukiBob" }]
-dependencies = [
-    "Pillow>=10.0",
-]
+dependencies = ["Pillow>=10.0"]
 
 [project.optional-dependencies]
 video = ["opencv-python>=4.8"]
@@ -20,6 +18,7 @@ dev = ["pytest>=8.0", "opencv-python>=4.8"]
 
 [project.scripts]
 ascii-image = "ascii_image.cli:main"
+ascii-image-gui = "ascii_image.gui:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
