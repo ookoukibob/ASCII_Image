@@ -94,8 +94,11 @@ def _rows_to_html(rows: list[list[tuple[str, tuple[int, int, int]]]]) -> str:
     return "\n".join(lines)
 
 
-def _document(\n    body: str, background: str, title: str = "ASCII_Image", wrap_pre: bool = True\n) -> str:
-    content = f"<pre>{body}</pre>" if wrap_pre else body\n    return f"""<!doctype html>
+def _document(
+    body: str, background: str, title: str = "ASCII_Image", wrap_pre: bool = True
+) -> str:
+    content = f"<pre>{body}</pre>" if wrap_pre else body
+    return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
